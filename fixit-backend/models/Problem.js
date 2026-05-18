@@ -15,13 +15,17 @@ const problemSchema = new mongoose.Schema({
   location:    { type: String, default: "" },
   lat:         { type: Number, default: 0 },
   lng:         { type: Number, default: 0 },
-  image:       { type: String, default: "" },       // keep for backward compat
-  images:      [{ type: String }],                  // new: multiple images
+  image:       { type: String, default: "" },
+  images:      [{ type: String }],
   adminNote:   { type: String, default: "" },
   submittedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   resolvedAt:  { type: Date },
   upvotes:     [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   comments:    [commentSchema],
+
+  // Technician assignment
+  assignedTo:  { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+  assignedAt:  { type: Date, default: null },
 }, { timestamps: true });
 
 module.exports = mongoose.model("Problem", problemSchema);

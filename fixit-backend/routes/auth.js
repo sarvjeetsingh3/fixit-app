@@ -12,8 +12,9 @@ router.post("/register", async (req, res) => {
     if (await User.findOne({ email }))
       return res.status(400).json({ message: "Email already exists" });
 
-    // Admin registration requires secret code
-    const userRole = (role === "admin" && adminCode === process.env.ADMIN_CODE) ? "admin" : "user";
+    let userRole = "user";
+    if (role === "admin"      && adminCode === process.env.ADMIN_CODE)      userRole = "admin";
+    if (role === "technician" && adminCode === process.env.TECHNICIAN_CODE) userRole = "technician";
 
     const user = await User.create({ name, email, password, role: userRole });
     res.status(201).json({
