@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { StatusPill } from "./Shared";
 import { CATEGORIES, STATUS } from "./constants";
-import { getProblems, updateStatus, deleteProblem } from "../api";
+import { getProblems, updateStatus, deleteProblem, assignProblem, unassignProblem, getTechnicians } from "../api";
 
 function DonutChart({ data }) {
   const total = data.reduce((s,d)=>s+d.value,0)||1;
@@ -49,15 +49,18 @@ function BarChart({ data }) {
 }
 
 export default function AdminDashboard({ user, setView }) {
-  const [problems, setProblems] = useState([]);
-  const [sel,      setSel]      = useState(null);
-  const [filt,     setFilt]     = useState("all");
-  const [search,   setSearch]   = useState("");
-  const [ai,       setAi]       = useState(null);
-  const [aiLoad,   setAiLoad]   = useState(false);
-  const [note,     setNote]     = useState("");
-  const [saving,   setSaving]   = useState(false);
-  const [loading,  setLoading]  = useState(true);
+  const [problems,     setProblems]     = useState([]);
+  const [sel,          setSel]          = useState(null);
+  const [filt,         setFilt]         = useState("all");
+  const [search,       setSearch]       = useState("");
+  const [ai,           setAi]           = useState(null);
+  const [aiLoad,       setAiLoad]       = useState(false);
+  const [note,         setNote]         = useState("");
+  const [saving,       setSaving]       = useState(false);
+  const [loading,      setLoading]      = useState(true);
+  const [technicians,  setTechnicians]  = useState([]);
+  const [assigning,    setAssigning]    = useState(false);
+  const [selectedTech, setSelectedTech] = useState("");
 
   const fetchProblems = async (silent=false) => {
     if (!silent) setLoading(true);
@@ -71,13 +74,25 @@ export default function AdminDashboard({ user, setView }) {
     if (!silent) setLoading(false);
   };
 
-  useEffect(() => { fetchProblems(); }, [filt, search]);
+  const fetchTechnicians = async () => {
+    try {
+      const res = await getTechnicians();
+      setTechnicians(res.data || []);
+    } catch (err) { console.error(err); }
+  };
+
+  useEffect(() => { fetchProblems(); fetchTechnicians(); }, [filt, search]);
   useEffect(() => {
     const t = setInterval(() => fetchProblems(true), 8000);
     return () => clearInterval(t);
   }, [filt, search]);
 
-  const open = (p) => { setSel(p); setNote(p.adminNote||""); setAi(null); };
+  const open = (p) => {
+    setSel(p);
+    setNote(p.adminNote || "");
+    setAi(null);
+    setSelectedTech(p.assignedTo?._id || "");
+  };
 
   const analyze = async () => {
     if (!sel) return;
@@ -106,7 +121,6 @@ export default function AdminDashboard({ user, setView }) {
       console.error(err);
       setSel(prevSel);
       setProblems(prev => prev.map(p => p._id === prevSel._id ? prevSel : p));
-      alert("Failed to update status!");
     }
     setSaving(false);
   };
@@ -129,6 +143,29 @@ export default function AdminDashboard({ user, setView }) {
       setProblems(prev => prev.filter(p => p._id !== id));
       if (sel?._id === id) setSel(null);
     } catch (err) { console.error(err); }
+  };
+
+  const handleAssign = async () => {
+    if (!sel || !selectedTech || assigning) return;
+    setAssigning(true);
+    try {
+      const res = await assignProblem(sel._id, selectedTech);
+      setSel(res.data);
+      setProblems(prev => prev.map(p => p._id === res.data._id ? res.data : p));
+    } catch (err) { console.error(err); }
+    setAssigning(false);
+  };
+
+  const handleUnassign = async () => {
+    if (!sel || assigning) return;
+    setAssigning(true);
+    try {
+      const res = await unassignProblem(sel._id);
+      setSel({ ...res.data, assignedTo: null });
+      setSelectedTech("");
+      setProblems(prev => prev.map(p => p._id === res.data._id ? { ...res.data, assignedTo: null } : p));
+    } catch (err) { console.error(err); }
+    setAssigning(false);
   };
 
   const counts     = Object.fromEntries(Object.keys(STATUS).map(s=>[s,problems.filter(p=>p.status===s).length]));
@@ -191,10 +228,17 @@ export default function AdminDashboard({ user, setView }) {
                 <div className="prob-icon">{cat?.icon}</div>
                 <div className="prob-info">
                   <div className="prob-title">{p.title}</div>
-                  <div className="prob-meta">{p.submittedBy?.name||"User"}  ·  {p.createdAt?.split("T")[0]}{p.location&&`  ·  📍 ${p.location}`}</div>
+                  <div className="prob-meta">
+                    {p.submittedBy?.name||"User"}  ·  {p.createdAt?.split("T")[0]}
+                    {p.location&&`  ·  📍 ${p.location}`}
+                    {p.assignedTo && <span style={{color:"var(--purple)",marginLeft:6}}>🔧 {p.assignedTo.name}</span>}
+                  </div>
                 </div>
                 <div className="prob-badges">
                   {p.priority==="high"&&<span className="pill" style={{border:"1px solid #ff4d6d44",color:"#ff4d6d",background:"#ff4d6d10"}}>HIGH</span>}
+                  {!p.assignedTo && p.status !== "resolved" && p.status !== "rejected" &&
+                    <span className="pill" style={{border:"1px solid var(--muted)",color:"var(--muted)",fontSize:8}}>UNASSIGNED</span>
+                  }
                   <StatusPill status={p.status}/>
                   <button onClick={e=>{e.stopPropagation();handleDelete(p._id);}}
                     style={{background:"none",border:"1px solid var(--border)",color:"var(--muted)",fontSize:10,padding:"3px 8px",cursor:"none",transition:"color .2s"}}
@@ -226,6 +270,63 @@ export default function AdminDashboard({ user, setView }) {
                 </div>
                 {sel.description&&<div className="desc-box"><div className="meta-key" style={{marginBottom:6}}>DESCRIPTION</div><p className="desc-text">{sel.description}</p></div>}
                 {sel.image&&<img src={sel.image} alt="" style={{width:"100%",maxHeight:150,objectFit:"cover",marginBottom:14,border:"1px solid var(--border)"}}/>}
+
+                {/* ── ASSIGN TO TECHNICIAN ── */}
+                <div style={{marginBottom:14,padding:"12px",border:"1px solid var(--purple)44",background:"rgba(167,139,250,.05)"}}>
+                  <div className="section-label" style={{marginBottom:8,color:"var(--purple)"}}>🔧 ASSIGN TO TECHNICIAN</div>
+
+                  {/* Currently assigned */}
+                  {sel.assignedTo ? (
+                    <div style={{marginBottom:8}}>
+                      <div style={{fontSize:10,color:"var(--muted)",marginBottom:4}}>CURRENTLY ASSIGNED TO</div>
+                      <div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 10px",background:"rgba(167,139,250,.1)",border:"1px solid var(--purple)44"}}>
+                        <div style={{width:24,height:24,background:"var(--purple)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,color:"#fff",flexShrink:0}}>
+                          {sel.assignedTo.name?.charAt(0).toUpperCase()}
+                        </div>
+                        <div style={{flex:1}}>
+                          <div style={{fontSize:11,fontWeight:500,color:"var(--purple)"}}>{sel.assignedTo.name}</div>
+                          <div style={{fontSize:9,color:"var(--muted)"}}>{sel.assignedTo.email}</div>
+                        </div>
+                        <button onClick={handleUnassign} disabled={assigning}
+                          style={{background:"none",border:"1px solid var(--border)",color:"var(--muted)",fontSize:9,padding:"3px 8px",cursor:"none",transition:"color .2s"}}
+                          onMouseEnter={e=>e.target.style.color="var(--coral)"}
+                          onMouseLeave={e=>e.target.style.color="var(--muted)"}>
+                          {assigning ? "…" : "✕ REMOVE"}
+                        </button>
+                      </div>
+                      {sel.assignedAt && <div style={{fontSize:9,color:"var(--muted)",marginTop:4}}>Assigned {new Date(sel.assignedAt).toLocaleDateString()}</div>}
+                    </div>
+                  ) : (
+                    <div style={{fontSize:10,color:"var(--muted)",marginBottom:8,padding:"6px 10px",background:"var(--bg3)",border:"1px dashed var(--border)"}}>
+                      ⚠ Not assigned yet
+                    </div>
+                  )}
+
+                  {/* Assign dropdown */}
+                  {technicians.length === 0 ? (
+                    <div style={{fontSize:10,color:"var(--muted)"}}>No technicians registered yet.</div>
+                  ) : (
+                    <div style={{display:"flex",gap:6}}>
+                      <select
+                        value={selectedTech}
+                        onChange={e => setSelectedTech(e.target.value)}
+                        className="input"
+                        style={{padding:"8px 10px",fontSize:11,flex:1,cursor:"none"}}>
+                        <option value="">Select technician…</option>
+                        {technicians.map(t => (
+                          <option key={t._id} value={t._id}>
+                            {t.name} ({t.jobsAssigned || 0} jobs)
+                          </option>
+                        ))}
+                      </select>
+                      <button className="btn-ghost" onClick={handleAssign}
+                        disabled={!selectedTech || assigning}
+                        style={{padding:"8px 12px",fontSize:10,letterSpacing:".08em",borderColor:"var(--purple)",color:"var(--purple)",flexShrink:0}}>
+                        {assigning ? <div className="spinner" style={{borderColor:"var(--purple)",borderTopColor:"transparent"}}/> : "ASSIGN →"}
+                      </button>
+                    </div>
+                  )}
+                </div>
 
                 <button className="btn-ghost" onClick={analyze} disabled={aiLoad}
                   style={{width:"100%",padding:"10px",fontSize:10,letterSpacing:".12em",marginBottom:10,display:"flex",alignItems:"center",justifyContent:"center",gap:7}}>

@@ -12,9 +12,7 @@ export default function ProfilePage({ user, setView }) {
   const [saving,   setSaving]   = useState(false);
   const [activeTab,setActiveTab]= useState("all");
 
-  useEffect(() => {
-    fetchProfile();
-  }, []);
+  useEffect(() => { fetchProfile(); }, []);
 
   const fetchProfile = async () => {
     setLoading(true);
@@ -23,9 +21,7 @@ export default function ProfilePage({ user, setView }) {
       setProfile(res.data.user);
       setProblems(res.data.problems || []);
       setName(res.data.user.name);
-    } catch (err) {
-      console.error("Failed to load profile:", err);
-    }
+    } catch (err) { console.error("Failed to load profile:", err); }
     setLoading(false);
   };
 
@@ -35,20 +31,31 @@ export default function ProfilePage({ user, setView }) {
       const res = await updateProfile({ name });
       setProfile(res.data);
       setEditing(false);
-    } catch (err) {
-      console.error("Failed to update:", err);
-    }
+    } catch (err) { console.error("Failed to update:", err); }
     setSaving(false);
   };
 
-  const filtered = activeTab === "all" ? problems : problems.filter(p => p.status === activeTab);
+  const isTechnician = user?.role === "technician";
 
-  const stats = {
+  // Stats — different for technician vs user
+  const stats = isTechnician ? {
+    total:      problems.length,
+    pending:    problems.filter(p => p.status === "pending" || p.status === "reviewing").length,
+    inProgress: problems.filter(p => p.status === "in-progress").length,
+    resolved:   problems.filter(p => p.status === "resolved").length,
+  } : {
     total:      problems.length,
     pending:    problems.filter(p=>p.status==="pending").length,
     inProgress: problems.filter(p=>p.status==="in-progress").length,
     resolved:   problems.filter(p=>p.status==="resolved").length,
   };
+
+  const filtered = activeTab === "all" ? problems : problems.filter(p => {
+    if (activeTab === "pending") return p.status === "pending" || p.status === "reviewing";
+    return p.status === activeTab;
+  });
+
+  const roleColor = user?.role === "admin" ? "var(--lime)" : user?.role === "technician" ? "var(--purple)" : "var(--cyan)";
 
   if (loading) return (
     <div style={{padding:"80px 20px",textAlign:"center"}}>
@@ -59,16 +66,17 @@ export default function ProfilePage({ user, setView }) {
 
   return (
     <div style={{paddingTop:40,maxWidth:900,margin:"0 auto",animation:"fadeUp .5s ease"}}>
-      <button className="btn-ghost" onClick={()=>setView("home")} style={{padding:"7px 18px",fontSize:11,marginBottom:32}}>← BACK</button>
+      <button className="btn-ghost" onClick={()=>setView(user?.role==="technician"?"technician":user?.role==="admin"?"admin":"home")}
+        style={{padding:"7px 18px",fontSize:11,marginBottom:32}}>← BACK</button>
 
       {/* PROFILE CARD */}
       <div className="card scan" style={{padding:0,marginBottom:20,overflow:"hidden"}}>
         <div style={{background:"linear-gradient(135deg,var(--bg3),var(--bg4))",padding:"28px 24px",borderBottom:"1px solid var(--border)",display:"flex",alignItems:"center",gap:20,flexWrap:"wrap"}}>
           {/* AVATAR */}
-          <div style={{width:72,height:72,background:"var(--lime)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:28,fontWeight:700,color:"#000",flexShrink:0,position:"relative"}}>
+          <div style={{width:72,height:72,background:roleColor,display:"flex",alignItems:"center",justifyContent:"center",fontSize:28,fontWeight:700,color:"#000",flexShrink:0,position:"relative"}}>
             {profile?.name?.charAt(0).toUpperCase()}
-            <div style={{position:"absolute",bottom:-4,right:-4,width:18,height:18,background:profile?.role==="admin"?"var(--lime)":"var(--cyan)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,color:"#000",fontWeight:700}}>
-              {profile?.role==="admin"?"A":"U"}
+            <div style={{position:"absolute",bottom:-4,right:-4,width:18,height:18,background:roleColor,display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,color:"#000",fontWeight:700}}>
+              {user?.role==="admin"?"A":user?.role==="technician"?"T":"U"}
             </div>
           </div>
 
@@ -88,7 +96,7 @@ export default function ProfilePage({ user, setView }) {
             )}
             <div style={{fontSize:12,color:"var(--soft)"}}>{profile?.email}</div>
             <div style={{marginTop:6,display:"flex",gap:8,flexWrap:"wrap"}}>
-              <span className="pill" style={{border:"1px solid var(--lime)44",color:"var(--lime)",background:"rgba(200,241,53,.1)",fontSize:9}}>
+              <span className="pill" style={{border:`1px solid ${roleColor}44`,color:roleColor,background:`${roleColor}18`,fontSize:9}}>
                 {profile?.role?.toUpperCase()}
               </span>
               <span style={{fontSize:11,color:"var(--muted)"}}>
@@ -99,10 +107,19 @@ export default function ProfilePage({ user, setView }) {
 
           {/* QUICK STATS */}
           <div style={{display:"flex",gap:1,background:"var(--border)"}}>
-            {[
-              {l:"REPORTS",  v:stats.total,      c:"var(--text)"},
-              {l:"RESOLVED", v:stats.resolved,   c:"var(--green)"},
-              {l:"PENDING",  v:stats.pending,    c:"var(--yellow)"},
+            {isTechnician ? [
+              {l:"ASSIGNED",   v:stats.total,      c:roleColor},
+              {l:"COMPLETED",  v:stats.resolved,   c:"var(--green)"},
+              {l:"IN PROGRESS",v:stats.inProgress, c:"var(--lime)"},
+            ].map((s,i)=>(
+              <div key={i} style={{padding:"12px 20px",background:"var(--bg2)",textAlign:"center",minWidth:80}}>
+                <div style={{fontFamily:"var(--font-display)",fontSize:28,color:s.c,lineHeight:1}}>{s.v}</div>
+                <div style={{fontSize:8,color:"var(--muted)",letterSpacing:".15em",marginTop:3}}>{s.l}</div>
+              </div>
+            )) : [
+              {l:"REPORTS",  v:stats.total,    c:"var(--text)"},
+              {l:"RESOLVED", v:stats.resolved, c:"var(--green)"},
+              {l:"PENDING",  v:stats.pending,  c:"var(--yellow)"},
             ].map((s,i)=>(
               <div key={i} style={{padding:"12px 20px",background:"var(--bg2)",textAlign:"center",minWidth:80}}>
                 <div style={{fontFamily:"var(--font-display)",fontSize:28,color:s.c,lineHeight:1}}>{s.v}</div>
@@ -113,25 +130,29 @@ export default function ProfilePage({ user, setView }) {
         </div>
       </div>
 
-      {/* MY REPORTS */}
+      {/* JOBS / REPORTS LIST */}
       <div>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
-          <div className="section-label" style={{margin:0}}>◆ MY REPORTS</div>
-          <button className="btn-lime" onClick={()=>setView("report")} style={{padding:"8px 16px",fontSize:10,letterSpacing:".1em"}}>
-            + NEW REPORT
-          </button>
+          <div className="section-label" style={{margin:0}}>
+            ◆ {isTechnician ? "MY ASSIGNED JOBS" : "MY REPORTS"}
+          </div>
+          {!isTechnician && (
+            <button className="btn-lime" onClick={()=>setView("report")} style={{padding:"8px 16px",fontSize:10,letterSpacing:".1em"}}>
+              + NEW REPORT
+            </button>
+          )}
         </div>
 
         {/* TAB FILTER */}
         <div style={{display:"flex",gap:1,background:"var(--border)",marginBottom:12,overflowX:"auto"}}>
           {[
             {k:"all",         l:`All (${stats.total})`},
-            {k:"pending",     l:`Pending (${stats.pending})`},
+            {k:"pending",     l:`${isTechnician?"Pending":"Pending"} (${stats.pending})`},
             {k:"in-progress", l:`In Progress (${stats.inProgress})`},
-            {k:"resolved",    l:`Resolved (${stats.resolved})`},
+            {k:"resolved",    l:`${isTechnician?"Completed":"Resolved"} (${stats.resolved})`},
           ].map(t=>(
             <button key={t.k} onClick={()=>setActiveTab(t.k)}
-              style={{padding:"9px 16px",background:activeTab===t.k?"var(--lime)":"var(--bg2)",color:activeTab===t.k?"#000":"var(--muted)",border:"none",fontSize:9,letterSpacing:".1em",cursor:"none",whiteSpace:"nowrap",transition:"all .15s"}}>
+              style={{padding:"9px 16px",background:activeTab===t.k?roleColor:"var(--bg2)",color:activeTab===t.k?"#000":"var(--muted)",border:"none",fontSize:9,letterSpacing:".1em",cursor:"none",whiteSpace:"nowrap",transition:"all .15s"}}>
               {t.l.toUpperCase()}
             </button>
           ))}
@@ -139,11 +160,15 @@ export default function ProfilePage({ user, setView }) {
 
         {filtered.length === 0 ? (
           <div style={{padding:"50px 20px",textAlign:"center",background:"var(--bg2)",border:"1px solid var(--border)"}}>
-            <div style={{fontSize:36,marginBottom:12}}>📭</div>
-            <div style={{color:"var(--muted)",fontSize:13}}>No reports in this category yet.</div>
-            <button className="btn-lime" onClick={()=>setView("report")} style={{marginTop:16,padding:"10px 24px",fontSize:12}}>
-              📸 REPORT A PROBLEM
-            </button>
+            <div style={{fontSize:36,marginBottom:12}}>{isTechnician?"🔧":"📭"}</div>
+            <div style={{color:"var(--muted)",fontSize:13}}>
+              {isTechnician ? "No jobs in this category." : "No reports in this category yet."}
+            </div>
+            {!isTechnician && (
+              <button className="btn-lime" onClick={()=>setView("report")} style={{marginTop:16,padding:"10px 24px",fontSize:12}}>
+                📸 REPORT A PROBLEM
+              </button>
+            )}
           </div>
         ) : (
           <div style={{display:"flex",flexDirection:"column",gap:1,background:"var(--border)"}}>
@@ -156,7 +181,8 @@ export default function ProfilePage({ user, setView }) {
                     <div style={{fontSize:13,fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",marginBottom:3}}>{p.title}</div>
                     <div style={{fontSize:10,color:"var(--muted)"}}>
                       📍 {p.location||"No location"}  ·  {p.createdAt?.split("T")[0]}
-                      {p.adminNote && <span style={{color:"var(--lime)",marginLeft:8}}>💬 {p.adminNote}</span>}
+                      {isTechnician && p.submittedBy?.name && <span style={{marginLeft:8}}>👤 {p.submittedBy.name}</span>}
+                      {!isTechnician && p.adminNote && <span style={{color:"var(--lime)",marginLeft:8}}>💬 {p.adminNote}</span>}
                     </div>
                   </div>
                   <div style={{display:"flex",gap:6,alignItems:"center",flexShrink:0}}>

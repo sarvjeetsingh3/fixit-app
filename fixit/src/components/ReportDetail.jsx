@@ -52,6 +52,7 @@ export default function ReportDetail({ problemId, user, setView, onBack }) {
   };
 
   const timeAgo = (dateStr) => {
+    if (!dateStr) return "";
     const diff = Date.now() - new Date(dateStr).getTime();
     const mins = Math.floor(diff/60000), hrs = Math.floor(diff/3600000), days = Math.floor(diff/86400000);
     if (mins < 1) return "just now";
@@ -63,7 +64,6 @@ export default function ReportDetail({ problemId, user, setView, onBack }) {
   const isUpvoted = problem?.upvotes?.includes(user?._id) || false;
   const cat = CATEGORIES.find(c => c.id === problem?.category);
 
-  // Get all images — support both old single image and new multiple images
   const allImages = problem ? (
     problem.images?.length > 0 ? problem.images :
     problem.image ? [problem.image] : []
@@ -90,16 +90,13 @@ export default function ReportDetail({ problemId, user, setView, onBack }) {
         {/* PHOTO GALLERY */}
         {allImages.length > 0 && (
           <div>
-            {/* MAIN IMAGE */}
             <div style={{position:"relative",background:"#000"}}>
               <img src={allImages[activeImg]} alt="main" style={{width:"100%",maxHeight:280,objectFit:"cover",display:"block"}}/>
-              {/* IMAGE COUNTER */}
               {allImages.length > 1 && (
                 <div style={{position:"absolute",top:10,right:10,background:"rgba(0,0,0,.6)",color:"#fff",fontSize:10,padding:"4px 10px",letterSpacing:".1em"}}>
                   {activeImg+1} / {allImages.length}
                 </div>
               )}
-              {/* PREV/NEXT */}
               {allImages.length > 1 && (
                 <>
                   <button onClick={()=>setActiveImg(i=>(i-1+allImages.length)%allImages.length)}
@@ -109,7 +106,6 @@ export default function ReportDetail({ problemId, user, setView, onBack }) {
                 </>
               )}
             </div>
-            {/* THUMBNAILS */}
             {allImages.length > 1 && (
               <div style={{display:"flex",gap:4,padding:"8px",background:"var(--bg3)",overflowX:"auto"}}>
                 {allImages.map((img,i)=>(
@@ -144,6 +140,34 @@ export default function ReportDetail({ problemId, user, setView, onBack }) {
           <div className="section-label">DESCRIPTION</div>
           <p style={{fontSize:13,color:"var(--soft)",lineHeight:1.8,fontFamily:"var(--font-body)"}}>{problem.description||"No description provided."}</p>
         </div>
+
+        {/* ASSIGNED TECHNICIAN — visible to all */}
+        {problem.assignedTo && (
+          <div style={{padding:"16px 24px",borderBottom:"1px solid var(--border)",background:"rgba(167,139,250,.05)",borderLeft:"3px solid var(--purple)"}}>
+            <div className="section-label" style={{color:"var(--purple)"}}>🔧 ASSIGNED TECHNICIAN</div>
+            <div style={{display:"flex",alignItems:"center",gap:12,marginTop:6}}>
+              <div style={{width:36,height:36,background:"var(--purple)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:15,fontWeight:700,color:"#fff",flexShrink:0}}>
+                {problem.assignedTo.name?.charAt(0).toUpperCase()}
+              </div>
+              <div>
+                <div style={{fontSize:13,fontWeight:500,color:"var(--purple)"}}>{problem.assignedTo.name}</div>
+                <div style={{fontSize:10,color:"var(--muted)",marginTop:2}}>
+                  {problem.assignedAt ? `Assigned ${timeAgo(problem.assignedAt)}` : "Recently assigned"}
+                </div>
+              </div>
+              <div style={{marginLeft:"auto"}}>
+                <StatusPill status={problem.status}/>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* NOT ASSIGNED YET — show to user only */}
+        {!problem.assignedTo && user?.role === "user" && problem.status !== "resolved" && problem.status !== "rejected" && (
+          <div style={{padding:"12px 24px",borderBottom:"1px solid var(--border)",background:"rgba(255,224,102,.04)",borderLeft:"3px solid var(--yellow)44"}}>
+            <div style={{fontSize:11,color:"var(--muted)"}}>⏳ Waiting to be assigned to a technician</div>
+          </div>
+        )}
 
         {/* ADMIN NOTE */}
         {problem.adminNote && (

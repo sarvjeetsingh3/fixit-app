@@ -1,12 +1,18 @@
 import { useState, useEffect } from "react";
 import { getAllUsers, updateUserRole, deleteUser } from "../api";
 
+const ROLE_STYLE = {
+  admin:      { color:"var(--lime)",   bg:"rgba(200,241,53,.1)",   border:"var(--lime)44",   icon:"⚡" },
+  technician: { color:"var(--purple)", bg:"rgba(167,139,250,.1)",  border:"var(--purple)44", icon:"🔧" },
+  user:       { color:"var(--cyan)",   bg:"rgba(0,245,255,.1)",    border:"var(--cyan)44",   icon:"👤" },
+};
+
 export default function UserManagement({ user, setView }) {
   const [users,   setUsers]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [search,  setSearch]  = useState("");
   const [filter,  setFilter]  = useState("all");
-  const [acting,  setActing]  = useState(null); // id of user being acted on
+  const [acting,  setActing]  = useState(null);
 
   useEffect(() => { fetchUsers(); }, []);
 
@@ -20,8 +26,8 @@ export default function UserManagement({ user, setView }) {
   };
 
   const handleRoleChange = async (id, newRole) => {
-    const action = newRole === "admin" ? "promote" : "demote";
-    if (!window.confirm(`Are you sure you want to ${action} this user?`)) return;
+    const action = newRole === "admin" ? "promote to Admin" : newRole === "technician" ? "make Technician" : "demote to User";
+    if (!window.confirm(`Are you sure you want to ${action}?`)) return;
     setActing(id);
     try {
       const res = await updateUserRole(id, newRole);
@@ -51,8 +57,12 @@ export default function UserManagement({ user, setView }) {
     return matchSearch && matchFilter;
   });
 
-  const admins  = users.filter(u => u.role === "admin").length;
-  const members = users.filter(u => u.role === "user").length;
+  const counts = {
+    all:        users.length,
+    admin:      users.filter(u => u.role === "admin").length,
+    technician: users.filter(u => u.role === "technician").length,
+    user:       users.filter(u => u.role === "user").length,
+  };
 
   const timeAgo = (dateStr) => {
     const diff = Date.now() - new Date(dateStr).getTime();
@@ -78,11 +88,12 @@ export default function UserManagement({ user, setView }) {
       </div>
 
       {/* STATS */}
-      <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:1,background:"var(--border)",marginBottom:28}}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:1,background:"var(--border)",marginBottom:28}}>
         {[
-          {l:"TOTAL USERS", v:users.length,  c:"var(--text)",  i:"👥"},
-          {l:"ADMINS",      v:admins,         c:"var(--lime)",  i:"⚡"},
-          {l:"MEMBERS",     v:members,        c:"var(--cyan)",  i:"👤"},
+          {l:"TOTAL",       v:counts.all,        c:"var(--text)",   i:"👥"},
+          {l:"ADMINS",      v:counts.admin,      c:"var(--lime)",   i:"⚡"},
+          {l:"TECHNICIANS", v:counts.technician, c:"var(--purple)", i:"🔧"},
+          {l:"USERS",       v:counts.user,       c:"var(--cyan)",   i:"👤"},
         ].map((s,i)=>(
           <div key={i} className="card" style={{padding:"16px 12px",textAlign:"center",border:"none",borderRadius:0}}>
             <div style={{fontSize:22,marginBottom:4}}>{s.i}</div>
@@ -98,10 +109,10 @@ export default function UserManagement({ user, setView }) {
           placeholder="🔍 Search by name or email…"
           value={search} onChange={e=>setSearch(e.target.value)}/>
         <div style={{display:"flex",gap:1,background:"var(--border)"}}>
-          {["all","user","admin"].map(f=>(
+          {["all","user","technician","admin"].map(f=>(
             <button key={f} onClick={()=>setFilter(f)}
-              style={{padding:"10px 16px",background:filter===f?"var(--lime)":"var(--bg2)",color:filter===f?"#000":"var(--muted)",border:"none",fontSize:9,letterSpacing:".12em",cursor:"none",transition:"all .15s",textTransform:"uppercase"}}>
-              {f}
+              style={{padding:"10px 14px",background:filter===f?"var(--lime)":"var(--bg2)",color:filter===f?"#000":"var(--muted)",border:"none",fontSize:9,letterSpacing:".12em",cursor:"none",transition:"all .15s",textTransform:"uppercase"}}>
+              {f} ({counts[f]??0})
             </button>
           ))}
         </div>
@@ -120,28 +131,24 @@ export default function UserManagement({ user, setView }) {
         </div>
       ) : (
         <div style={{display:"flex",flexDirection:"column",gap:1,background:"var(--border)"}}>
-          {/* TABLE HEADER */}
+          {/* HEADER ROW */}
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr auto auto auto auto",gap:12,padding:"10px 16px",background:"var(--bg3)",fontSize:8,color:"var(--muted)",letterSpacing:".18em"}}>
-            <div>USER</div>
-            <div>EMAIL</div>
-            <div>ROLE</div>
-            <div>REPORTS</div>
-            <div>JOINED</div>
-            <div>ACTIONS</div>
+            <div>USER</div><div>EMAIL</div><div>ROLE</div><div>STATS</div><div>JOINED</div><div>ACTIONS</div>
           </div>
 
           {filtered.map((u,i)=>{
-            const isMe = u._id === user?._id;
-            const isActing = acting === u._id;
+            const isMe    = u._id === user?._id;
+            const isActing= acting === u._id;
+            const rs      = ROLE_STYLE[u.role] || ROLE_STYLE.user;
             return (
               <div key={u._id} className="au"
-                style={{display:"grid",gridTemplateColumns:"1fr 1fr auto auto auto auto",gap:12,padding:"14px 16px",background:isMe?"rgba(200,241,53,.06)":"var(--bg2)",alignItems:"center",borderLeft:isMe?"3px solid var(--lime)":"3px solid transparent",animationDelay:`${i*.04}s`,transition:"background .15s"}}
+                style={{display:"grid",gridTemplateColumns:"1fr 1fr auto auto auto auto",gap:12,padding:"14px 16px",background:isMe?"rgba(200,241,53,.06)":"var(--bg2)",alignItems:"center",borderLeft:isMe?"3px solid var(--lime)":"3px solid transparent",animationDelay:`${i*.04}s`}}
                 onMouseEnter={e=>e.currentTarget.style.background=isMe?"rgba(200,241,53,.08)":"var(--bg3)"}
                 onMouseLeave={e=>e.currentTarget.style.background=isMe?"rgba(200,241,53,.06)":"var(--bg2)"}>
 
                 {/* NAME */}
                 <div style={{display:"flex",alignItems:"center",gap:10,minWidth:0}}>
-                  <div style={{width:32,height:32,background:u.role==="admin"?"var(--lime)":"var(--bg4)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:700,color:u.role==="admin"?"#000":"var(--soft)",flexShrink:0}}>
+                  <div style={{width:32,height:32,background:rs.color,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:700,color:"#000",flexShrink:0}}>
                     {u.name?.charAt(0).toUpperCase()}
                   </div>
                   <div style={{minWidth:0}}>
@@ -156,51 +163,71 @@ export default function UserManagement({ user, setView }) {
                 <div style={{fontSize:11,color:"var(--soft)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{u.email}</div>
 
                 {/* ROLE */}
-                <span className="pill" style={{
-                  border:`1px solid ${u.role==="admin"?"var(--lime)44":"var(--cyan)44"}`,
-                  color:u.role==="admin"?"var(--lime)":"var(--cyan)",
-                  background:u.role==="admin"?"rgba(200,241,53,.1)":"rgba(0,245,255,.1)",
-                  fontSize:8,whiteSpace:"nowrap",
-                }}>
-                  {u.role==="admin"?"⚡ ADMIN":"👤 USER"}
+                <span className="pill" style={{border:`1px solid ${rs.border}`,color:rs.color,background:rs.bg,fontSize:8,whiteSpace:"nowrap"}}>
+                  {rs.icon} {u.role.toUpperCase()}
                 </span>
 
-                {/* REPORTS */}
-                <div style={{textAlign:"center"}}>
-                  <div style={{fontFamily:"var(--font-display)",fontSize:20,color:"var(--lime)",lineHeight:1}}>{u.reportsCount||0}</div>
-                  <div style={{fontSize:8,color:"var(--muted)",letterSpacing:".1em"}}>REPORTS</div>
+                {/* STATS */}
+                <div style={{textAlign:"center",minWidth:50}}>
+                  {u.role === "technician" ? (
+                    <>
+                      <div style={{fontFamily:"var(--font-display)",fontSize:18,color:"var(--purple)",lineHeight:1}}>{u.jobsAssigned||0}</div>
+                      <div style={{fontSize:8,color:"var(--muted)",letterSpacing:".1em"}}>JOBS</div>
+                    </>
+                  ) : (
+                    <>
+                      <div style={{fontFamily:"var(--font-display)",fontSize:18,color:"var(--lime)",lineHeight:1}}>{u.reportsCount||0}</div>
+                      <div style={{fontSize:8,color:"var(--muted)",letterSpacing:".1em"}}>REPORTS</div>
+                    </>
+                  )}
                 </div>
 
                 {/* JOINED */}
                 <div style={{fontSize:10,color:"var(--muted)",whiteSpace:"nowrap"}}>{timeAgo(u.createdAt)}</div>
 
                 {/* ACTIONS */}
-                <div style={{display:"flex",gap:4,flexShrink:0}}>
+                <div style={{display:"flex",gap:4,flexShrink:0,flexWrap:"wrap"}}>
                   {!isMe && (
                     <>
-                      {/* PROMOTE / DEMOTE */}
-                      {u.role === "user" ? (
-                        <button onClick={()=>handleRoleChange(u._id,"admin")} disabled={isActing}
-                          style={{padding:"5px 10px",background:"rgba(200,241,53,.1)",border:"1px solid var(--lime)44",color:"var(--lime)",fontSize:8,letterSpacing:".1em",cursor:"none",transition:"all .2s",whiteSpace:"nowrap"}}
-                          onMouseEnter={e=>{e.currentTarget.style.background="rgba(200,241,53,.2)"}}
-                          onMouseLeave={e=>{e.currentTarget.style.background="rgba(200,241,53,.1)"}}>
-                          {isActing?"…":"⬆ PROMOTE"}
-                        </button>
-                      ) : (
+                      {/* Role change buttons */}
+                      {u.role === "user" && (
+                        <>
+                          <button onClick={()=>handleRoleChange(u._id,"technician")} disabled={isActing}
+                            style={{padding:"4px 8px",background:"rgba(167,139,250,.1)",border:"1px solid var(--purple)44",color:"var(--purple)",fontSize:8,letterSpacing:".08em",cursor:"none",transition:"all .2s",whiteSpace:"nowrap"}}
+                            onMouseEnter={e=>e.currentTarget.style.background="rgba(167,139,250,.2)"}
+                            onMouseLeave={e=>e.currentTarget.style.background="rgba(167,139,250,.1)"}>
+                            {isActing?"…":"🔧 TECH"}
+                          </button>
+                          <button onClick={()=>handleRoleChange(u._id,"admin")} disabled={isActing}
+                            style={{padding:"4px 8px",background:"rgba(200,241,53,.1)",border:"1px solid var(--lime)44",color:"var(--lime)",fontSize:8,letterSpacing:".08em",cursor:"none",transition:"all .2s",whiteSpace:"nowrap"}}
+                            onMouseEnter={e=>e.currentTarget.style.background="rgba(200,241,53,.2)"}
+                            onMouseLeave={e=>e.currentTarget.style.background="rgba(200,241,53,.1)"}>
+                            {isActing?"…":"⬆ ADMIN"}
+                          </button>
+                        </>
+                      )}
+                      {u.role === "technician" && (
                         <button onClick={()=>handleRoleChange(u._id,"user")} disabled={isActing}
-                          style={{padding:"5px 10px",background:"rgba(255,224,102,.1)",border:"1px solid #ffe06644",color:"var(--yellow)",fontSize:8,letterSpacing:".1em",cursor:"none",transition:"all .2s",whiteSpace:"nowrap"}}
-                          onMouseEnter={e=>{e.currentTarget.style.background="rgba(255,224,102,.2)"}}
-                          onMouseLeave={e=>{e.currentTarget.style.background="rgba(255,224,102,.1)"}}>
+                          style={{padding:"4px 8px",background:"rgba(255,224,102,.1)",border:"1px solid #ffe06644",color:"var(--yellow)",fontSize:8,letterSpacing:".08em",cursor:"none",transition:"all .2s",whiteSpace:"nowrap"}}
+                          onMouseEnter={e=>e.currentTarget.style.background="rgba(255,224,102,.2)"}
+                          onMouseLeave={e=>e.currentTarget.style.background="rgba(255,224,102,.1)"}>
+                          {isActing?"…":"⬇ USER"}
+                        </button>
+                      )}
+                      {u.role === "admin" && (
+                        <button onClick={()=>handleRoleChange(u._id,"user")} disabled={isActing}
+                          style={{padding:"4px 8px",background:"rgba(255,224,102,.1)",border:"1px solid #ffe06644",color:"var(--yellow)",fontSize:8,letterSpacing:".08em",cursor:"none",transition:"all .2s",whiteSpace:"nowrap"}}
+                          onMouseEnter={e=>e.currentTarget.style.background="rgba(255,224,102,.2)"}
+                          onMouseLeave={e=>e.currentTarget.style.background="rgba(255,224,102,.1)"}>
                           {isActing?"…":"⬇ DEMOTE"}
                         </button>
                       )}
-
                       {/* DELETE */}
                       <button onClick={()=>handleDelete(u._id,u.name)} disabled={isActing}
-                        style={{padding:"5px 10px",background:"rgba(255,77,109,.1)",border:"1px solid #ff4d6d44",color:"var(--coral)",fontSize:8,letterSpacing:".1em",cursor:"none",transition:"all .2s",whiteSpace:"nowrap"}}
-                        onMouseEnter={e=>{e.currentTarget.style.background="rgba(255,77,109,.2)"}}
-                        onMouseLeave={e=>{e.currentTarget.style.background="rgba(255,77,109,.1)"}}>
-                        {isActing?"…":"✕ DELETE"}
+                        style={{padding:"4px 8px",background:"rgba(255,77,109,.1)",border:"1px solid #ff4d6d44",color:"var(--coral)",fontSize:8,letterSpacing:".08em",cursor:"none",transition:"all .2s",whiteSpace:"nowrap"}}
+                        onMouseEnter={e=>e.currentTarget.style.background="rgba(255,77,109,.2)"}
+                        onMouseLeave={e=>e.currentTarget.style.background="rgba(255,77,109,.1)"}>
+                        {isActing?"…":"✕ DEL"}
                       </button>
                     </>
                   )}
@@ -211,7 +238,6 @@ export default function UserManagement({ user, setView }) {
           })}
         </div>
       )}
-
       {!loading && filtered.length > 0 && (
         <div style={{marginTop:12,fontSize:10,color:"var(--muted)",textAlign:"right"}}>
           Showing {filtered.length} of {users.length} users

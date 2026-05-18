@@ -14,3 +14,9 @@ export const STATUS = {
   resolved:      { label:"Resolved",    color:"#4ade80" },
   rejected:      { label:"Rejected",    color:"#ff4d6d" },
 };
+
+export const ROLES = {
+  user:       { label:"User",       color:"#00f5ff", icon:"👤" },
+  admin:      { label:"Admin",      color:"#c8f135", icon:"⚡" },
+  technician: { label:"Technician", color:"#a78bfa", icon:"🔧" },
+};

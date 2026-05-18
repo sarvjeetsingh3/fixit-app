@@ -9,6 +9,7 @@ import ProfilePage from "./components/ProfilePage";
 import ReportDetail from "./components/ReportDetail";
 import Leaderboard from "./components/Leaderboard";
 import UserManagement from "./components/UserManagement";
+import TechnicianDashboard from "./components/TechnicianDashboard";
 import "./App.css";
 
 function Cursor() {
@@ -81,6 +82,13 @@ function PageTransition({ view, children }) {
   );
 }
 
+// Get default view based on role
+const getDefaultView = (role) => {
+  if (role === "admin")      return "admin";
+  if (role === "technician") return "technician";
+  return "home";
+};
+
 export default function App() {
   const { user, logout, loading } = useAuth();
   const [view,       setView]       = useState("home");
@@ -113,7 +121,7 @@ export default function App() {
 
   useEffect(() => {
     if (!loading && !user) setView("login");
-    if (!loading && user && view === "login") setView(user.role === "admin" ? "admin" : "home");
+    if (!loading && user && view === "login") setView(getDefaultView(user.role));
   }, [user, loading]);
 
   const openReport = (id) => { setSelectedId(id); setView("detail"); };
@@ -144,14 +152,15 @@ export default function App() {
 
       <main className="main-content">
         <PageTransition view={view}>
-          {view==="login"       && <LoginPage setView={setView}/>}
-          {view==="home"        && user && <UserHome        problems={problems} setProblems={setProblems} setView={setView} user={user} onOpenReport={openReport}/>}
-          {view==="report"      && user && <ReportWizard    problems={problems} setProblems={setProblems} setView={setView} user={user}/>}
-          {view==="admin"       && user && <AdminDashboard  user={user} setView={setView}/>}
-          {view==="profile"     && user && <ProfilePage     user={user} setView={setView}/>}
-          {view==="detail"      && user && <ReportDetail    problemId={selectedId} user={user} setView={setView} onBack={()=>setView("home")}/>}
-          {view==="leaderboard" && user && <Leaderboard     user={user} setView={setView}/>}
-          {view==="users"       && user && user.role==="admin" && <UserManagement user={user} setView={setView}/>}
+          {view==="login"      && <LoginPage setView={setView}/>}
+          {view==="home"       && user && user.role==="user"  && <UserHome problems={problems} setProblems={setProblems} setView={setView} user={user} onOpenReport={openReport}/>}
+          {view==="report"     && user && user.role==="user"  && <ReportWizard problems={problems} setProblems={setProblems} setView={setView} user={user}/>}
+          {view==="admin"      && user && user.role==="admin" && <AdminDashboard user={user} setView={setView}/>}
+          {view==="technician" && user && user.role==="technician" && <TechnicianDashboard user={user} setView={setView}/>}
+          {view==="profile"    && user && <ProfilePage user={user} setView={setView}/>}
+          {view==="detail"     && user && <ReportDetail problemId={selectedId} user={user} setView={setView} onBack={()=>setView(getDefaultView(user.role))}/>}
+          {view==="leaderboard"&& user && user.role!=="technician" && <Leaderboard user={user} setView={setView}/>}
+          {view==="users"      && user && user.role==="admin" && <UserManagement user={user} setView={setView}/>}
         </PageTransition>
       </main>
     </div>
