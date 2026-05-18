@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API = axios.create({ baseURL: "http://localhost:5000/api" });
+const API = axios.create({ baseURL: "https://fixit-backend-4ly5.onrender.com/api" });
 
 API.interceptors.request.use((req) => {
   const user = JSON.parse(sessionStorage.getItem("fixit_user") || "{}");
